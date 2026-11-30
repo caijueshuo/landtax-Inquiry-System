@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>无锡市城镇土地使用税等级查询系统</title>
 <style>
 :root{
@@ -129,12 +132,22 @@ details ul,details ol{padding-left:18px;margin:8px 0;color:var(--sub);font-size:
   .brand b{font-size:14px}
   .hdr-right{gap:5px}
   .main{flex-direction:column}
-  .sidebar{width:100%;flex:none;max-height:42vh;border-right:0;border-bottom:1px solid var(--line)}
-  .stage{flex:1;min-height:200px}
-  .overlay.top-info{left:8px;right:8px;top:8px;max-width:none;font-size:11px;line-height:1.4}
-  .overlay.legend{left:8px;bottom:8px;min-width:0;max-width:62%;font-size:11px;padding:8px 10px}
-  .overlay.map-note{display:none}
-  .overlay.draw-tip{font-size:11px}
+  .sidebar{width:100%;flex:none;max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}
+  .stage{flex:1;min-height:280px}
+  /* 说明框与图例手机端默认收起为一行，点标题展开，给地图让出空间 */
+  .overlay.top-info{left:8px;top:8px;right:auto;max-width:78%;font-size:11px;line-height:1.45;padding:7px 10px;max-height:29px;overflow:hidden;cursor:pointer;transition:max-height .18s}
+  .overlay.top-info.expanded{max-height:210px}
+  .overlay.top-info::after{content:' ▾';color:var(--brand)}
+  .overlay.top-info.expanded::after{content:' ▴'}
+  .overlay.legend{left:8px;bottom:8px;min-width:0;max-width:58%;font-size:11px;padding:7px 10px;max-height:34px;overflow:hidden;cursor:pointer;transition:max-height .18s}
+  .overlay.legend.expanded{max-height:50vh}
+  .overlay.legend h4{margin:0;font-size:11px;cursor:pointer}
+  .overlay.legend h4::after{content:' ▾';color:var(--brand)}
+  .overlay.legend.expanded h4::after{content:' ▴'}
+  .overlay.map-note,.overlay.draw-tip{display:none}
+  .statusbar{display:none}
+  /* 地图手势优先：遮罩展开时仍只占局部，不拦截地图缩放 */
+  #map{touch-action:none}
 }
 
 /* ===== 发布版（读者查询）：隐藏边界校准 / 诊断 / 导出入口，界面精简 ===== */
@@ -2384,6 +2397,16 @@ document.addEventListener('change',e=>{
   }
 });
 window.addEventListener('load',initMap);
+/* 手机端：说明框/图例点击标题展开收起，默认收起让出地图空间 */
+(function(){
+  function bind(el){
+    if(!el)return;
+    el.addEventListener('click',function(){ if(matchMedia('(max-width:760px)').matches) el.classList.toggle('expanded'); });
+  }
+  bind(document.getElementById('topInfo'));
+  var lg=document.querySelector('.overlay.legend');
+  bind(lg);
+})();
 </script>
 
 <script>
