@@ -122,6 +122,20 @@ details ul,details ol{padding-left:18px;margin:8px 0;color:var(--sub);font-size:
 .progress{height:5px;background:var(--line2);border-radius:4px;overflow:hidden;margin:8px 0}
 .progress i{display:block;height:100%;background:var(--brand);width:0;transition:.2s}
 .scroll-x{overflow-x:auto}
+/* ===== 窄屏适配：手机/微信里侧栏改到上方，地图区保留宽度，避免地图容器被挤成 0 宽 ===== */
+@media (max-width:760px){
+  #app{height:100vh;height:100dvh}
+  header{height:auto;min-height:52px;flex-wrap:wrap;gap:6px;padding:8px 12px}
+  .brand b{font-size:14px}
+  .hdr-right{gap:5px}
+  .main{flex-direction:column}
+  .sidebar{width:100%;flex:none;max-height:42vh;border-right:0;border-bottom:1px solid var(--line)}
+  .stage{flex:1;min-height:200px}
+  .overlay.top-info{left:8px;right:8px;top:8px;max-width:none;font-size:11px;line-height:1.4}
+  .overlay.legend{left:8px;bottom:8px;min-width:0;max-width:62%;font-size:11px;padding:8px 10px}
+  .overlay.map-note{display:none}
+  .overlay.draw-tip{font-size:11px}
+}
 
 /* ===== 发布版（读者查询）：隐藏边界校准 / 诊断 / 导出入口，界面精简 ===== */
 [data-act="set-key"],[data-act="self-test"],#hdrCoverage,
@@ -671,14 +685,30 @@ const svgDot=(fill,stroke)=>'data:image/svg+xml;base64,'+btoa('<svg xmlns="http:
 const DOT=svgDot('#fff','#dc2626'),VDOT=svgDot('#fff','#1d4ed8'),VSEL=svgDot('#fde047','#dc2626');
 function LL(p){return new TMap.LatLng(p[1],p[0]);}
 function pathsOf(rings){const rs=rings.map(r=>{const pts=r.map(LL);if(pts.length>2){const a=pts[0],b=pts[pts.length-1];if(a.getLng()!==b.getLng()||a.getLat()!==b.getLat())pts.push(pts[0]);}return pts;});return rs.length===1?rs[0]:rs;}
+/* 移动端/微信 WebGL 兼容：GL 版底图依赖 WebGL，微信内置浏览器常禁用 → 白屏。
+   检测失败时不中断业务功能（地址搜索/批量/政策仍可用），只给出明确引导。 */
+function webglOK(){try{const c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl')||c.getContext('experimental-webgl')));}catch(e){return false;}}
+function mapFallback(reason){
+  const box=$('#errBox'),msg=$('#errMsg');
+  if(box)box.style.display='block';
+  const wx=/MicroMessenger/i.test(navigator.userAgent);
+  if(msg)msg.innerHTML='<b style="color:#b91c1c">地图底图无法显示（'+esc(reason)+'）</b><br>'+
+    '当前浏览器不支持 WebGL 地图渲染，这在微信内置浏览器较常见。<br>'+
+    '<b>请点右上角「···」→「在浏览器中打开」，地图即可正常显示。</b><br>'+
+    '本机已保存 '+POLICY.datasets.length+' 个税区、'+POLICY.datasets.reduce((s,d)=>s+d.grades.length,0)+' 条政策等级；地址搜索、批量判定、政策条款等功能仍可正常使用。'+
+    (wx?'':'<br>也可换用最新版 Chrome / Edge / Safari。');
+  try{renderPanels();}catch(e){}
+}
 function initMap(){
+  if(!webglOK()){mapFallback('浏览器不支持 WebGL');return;}
   if(typeof TMap==='undefined'){
     $('#errBox').style.display='block';
     $('#errMsg').innerHTML='腾讯地图底图服务未加载，但本机已保存 <b>'+POLICY.datasets.length+'</b> 个税区、<b>'+POLICY.datasets.reduce((s,d)=>s+d.grades.length,0)+'</b> 条政策等级，数据未丢失。<br>请确认在 WorkBuddy 预览面板中打开、网络可访问，然后刷新页面。';
     renderPanels();return;
   }
   const c=DS().center;
-  map=new TMap.Map('map',{zoom:13,center:new TMap.LatLng(c[0],c[1])});
+  try{ map=new TMap.Map('map',{zoom:13,center:new TMap.LatLng(c[0],c[1])}); }
+  catch(e){ map=null;mapFallback(e&&e.message?e.message:'地图初始化失败');return; }
   baseLayer=new TMap.MultiPolygon({map,styles:{},geometries:[]});
   zoneLayer=new TMap.MultiPolygon({map,styles:{},geometries:[],zIndex:20});
   borderLayer=new TMap.MultiPolyline({map,styles:{b:new TMap.PolylineStyle({color:'#475569',width:1,borderWidth:0})},geometries:[],zIndex:30});
